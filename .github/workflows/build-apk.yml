@@ -1,0 +1,58 @@
+name: ساخت فایل APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'SK_Football_2027_Android_Project.zip'
+      - '.github/workflows/build-apk.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: دریافت پروژه
+        uses: actions/checkout@v4
+
+      - name: نصب جاوا
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: نصب ابزار اندروید
+        uses: android-actions/setup-android@v3
+
+      - name: آماده‌سازی Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: استخراج پروژه
+        run: |
+          mkdir project
+          unzip SK_Football_2027_Android_Project.zip -d project
+          FILE=$(find project -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -n 1)
+          if [ -z "$FILE" ]; then
+            echo "فایل تنظیمات Gradle پیدا نشد"
+            exit 1
+          fi
+          echo "PROJECT_DIR=$(dirname "$FILE")" >> "$GITHUB_ENV"
+
+      - name: ساخت APK
+        run: |
+          cd "$PROJECT_DIR"
+          if [ -f gradlew ]; then
+            chmod +x gradlew
+            ./gradlew assembleDebug
+          else
+            gradle assembleDebug
+          fi
+
+      - name: آماده‌سازی فایل دانلودی
+        uses: actions/upload-artifact@v4
+        with:
+          name: SK-Football-2027-APK
+          path: project/**/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
